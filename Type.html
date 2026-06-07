@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hindi Voice Typing App</title>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-color: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.8rem;
+            color: #111827;
+            margin-bottom: 8px;
+        }
+
+        p.subtitle {
+            color: #6b7280;
+            margin-bottom: 24px;
+            font-size: 0.95rem;
+        }
+
+        .text-area-container {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 15px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-family: inherit;
+            resize: none;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s;
+            line-height: 1.6;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-start {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .btn-start:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-start.listening {
+            background-color: #ef4444;
+            animation: pulse 1.5s infinite;
+        }
+
+        .btn-clear {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+
+        .btn-clear:hover {
+            background-color: #d1d5db;
+        }
+
+        .status {
+            margin-top: 15px;
+            font-size: 0.85rem;
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>हिंदी वॉइस टाइपिंग (Hindi Voice Typing)</h1>
+        <p class="subtitle">बोलिए और आपका टेक्स्ट यहाँ लाइव टाइप होगा।</p>
+        
+        <div class="text-area-container">
+            <textarea id="output" placeholder="आपका टेक्स्ट यहाँ दिखाई देगा..." readonly></textarea>
+        </div>
+
+        <div class="controls">
+            <button id="start-btn" class="btn-start">
+                <span id="btn-icon">🎤</span> <span id="btn-text">बोलना शुरू करें</span>
+            </button>
+            <button id="clear-btn" class="btn-clear">साफ़ करें (Clear)</button>
+        </div>
+
+        <div id="status" class="status">माइक बंद है।</div>
+    </div>
+
+    <script>
+        // Check for browser support
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            alert("Your browser does not support Web Speech API. Please use Google Chrome or Microsoft Edge.");
+        } else {
+            const recognition = new SpeechRecognition();
+            
+            // Configuration for maximum accuracy and continuity
+            recognition.lang = 'hi-IN'; // Set language to Hindi (India)
+            recognition.continuous = true; // Keep listening until explicitly stopped
+            recognition.interimResults = true; // Show temporary results while speaking
+
+            const startBtn = document.getElementById('start-btn');
+            const clearBtn = document.getElementById('clear-btn');
+            const output = document.getElementById('output');
+            const status = document.getElementById('status');
+
+            let isListening = false;
+            let finalTranscript = '';
+
+            // Core replacement logic
+            function filterText(text) {
+                // Global case-insensitive replacement for 'शराबी' to 'सरावगी'
+                // Handles potential variation in spaces or spelling nuance if any
+                return text.replace(/शराबी/g, 'सरावगी');
+            }
+
+            startBtn.addEventListener('click', () => {
+                if (!isListening) {
+                    recognition.start();
+                } else {
+                    recognition.stop();
+                }
+            });
+
+            clearBtn.addEventListener('click', () => {
+                finalTranscript = '';
+                output.value = '';
+                if(!isListening) status.innerText = "साफ़ कर दिया गया।";
+            });
+
+            recognition.onstart = () => {
+                isListening = true;
+                startBtn.classList.add('listening');
+                document.getElementById('btn-icon').innerText = '🛑';
+                document.getElementById('btn-text').innerText = 'रोकें (Stop)';
+                status.innerText = "सुन रहा हूँ... बोलिए...";
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+
+                // Apply the word correction to both final and live text stream
+                let processedFinal = filterText(finalTranscript);
+                let processedInterim = filterText(interimTranscript);
+
+                output.value = processedFinal + processedInterim;
+                
+                // Auto scroll to the bottom as text populates
+                output.scrollTop = output.scrollHeight;
+            };
+
+            recognition.onerror = (event) => {
+                console.error("Speech recognition error: ", event.error);
+                if (event.error === 'not-allowed') {
+                    status.innerText = "त्रुटि: कृपया माइक की अनुमति दें। (Mic permission denied)";
+                } else {
+                    status.innerText = `त्रुटि: ${event.error}`;
+                }
+                stopListeningState();
+            };
+
+            recognition.onend = () => {
+                stopListeningState();
+            };
+
+            function stopListeningState() {
+                isListening = false;
+                startBtn.classList.remove('listening');
+                document.getElementById('btn-icon').innerText = '🎤';
+                document.getElementById('btn-text').innerText = 'बोलना शुरू करें';
+                status.innerText = "माइक बंद है।";
+            }
+        }
+    </script>
+</body>
+</html>
